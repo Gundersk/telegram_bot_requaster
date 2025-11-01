@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Заявка на звонок</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121a33; --text:#e7ebff; --muted:#9aa3c7; --accent:#5b8cff; --danger:#ff5b6e; --ok:#41d394; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif; background:linear-gradient(180deg,#0a0f1f,#0f1530 40%,#0b1020); color:var(--text); }
+    .wrap { max-width: 720px; margin: 5vh auto; padding: 24px; }
+    .card { background: rgba(18,26,51,0.85); backdrop-filter: blur(6px); border:1px solid rgba(255,255,255,0.06); border-radius:16px; padding:24px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+    h1 { margin: 0 0 8px; font-weight: 700; letter-spacing: 0.2px; }
+    p.sub { margin: 0 0 20px; color: var(--muted); }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .row { display:flex; gap:14px; }
+    .col { flex:1; }
+    @media (max-width: 640px){ .grid{ grid-template-columns: 1fr;} .row { flex-direction: column; } }
+    label { display:block; font-size: 14px; margin: 10px 0 6px; color: var(--muted); }
+    input, select, textarea { width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.08); background:#0e1430; color:var(--text); outline:none; transition:border .15s, box-shadow .15s; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.2); }
+    textarea { min-height: 140px; resize: vertical; }
+    .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+    .err { color:var(--danger); font-size:12px; margin-top:6px; display:none; }
+    .err.show { display:block; }
+    .status { margin-top:16px; padding:12px 14px; border-radius:12px; display:none; }
+    .status.ok { display:block; background: rgba(65, 211, 148, .12); border:1px solid rgba(65,211,148,.4); color: var(--ok); }
+    .status.bad { display:block; background: rgba(255, 91, 110, .12); border:1px solid rgba(255,91,110,.4); color: var(--danger); }
+    .btnrow { margin-top:18px; display:flex; gap:12px; align-items:center; }
+    button { padding:12px 18px; border-radius:12px; border:0; background: linear-gradient(90deg, #5b8cff, #7a9cff); color:white; font-weight:600; cursor:pointer; transition: filter .15s, transform .02s; }
+    button:disabled { filter: grayscale(.5) brightness(.7); cursor: not-allowed; }
+    button:active { transform: translateY(1px); }
+    .loader { width:18px; height:18px; border-radius:50%; border:2px solid rgba(255,255,255,.25); border-top-color:#fff; display:none; }
+    .loader.spin { display:inline-block; animation: rr .8s linear infinite; }
+    @keyframes rr { to { transform: rotate(360deg);} }
+    .req { color: var(--danger); margin-left: 4px; }
+  </style>
+  <!-- reCAPTCHA (v3 или Invisible) -->
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Заявка на звонок</h1>
+      <p class="sub">Заполни форму — мы пришлём заявку в Telegram. Поля с <span class="req">*</span> обязательны.</p>
+
+      <form id="requestForm" novalidate>
+        <div class="grid">
+          <div>
+            <label>Имя <span class="req">*</span></label>
+            <input type="text" id="name" autocomplete="name" placeholder="Например: Владимир" />
+            <div class="err" id="err-name"></div>
+          </div>
+
+          <div>
+            <label>Телефон <span class="req">*</span></label>
+            <input type="tel" id="phone" inputmode="numeric" placeholder="+7 (___) ___-__-__" />
+            <div class="hint">Формат: +7 (999) 123-45-67</div>
+            <div class="err" id="err-phone"></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div>
+            <label>Email <span class="req">*</span></label>
+            <input type="email" id="email" autocomplete="email" placeholder="you@example.com" />
+            <div class="err" id="err-email"></div>
+          </div>
+
+          <div>
+            <label>Тема <span class="req">*</span></label>
+            <select id="topic">
+              <option value="" selected disabled>Выберите тему</option>
+              <option>Общий вопрос</option>
+              <option>Техническая поддержка</option>
+              <option>Продажи</option>
+            </select>
+            <div class="err" id="err-topic"></div>
+          </div>
+        </div>
+
+        <div>
+          <label>Сообщение</label>
+          <textarea id="message" maxlength="2000" placeholder="Кратко опишите вопрос (до 2000 символов)"></textarea>
+          <div class="hint"><span id="msg-left">2000</span> символов осталось</div>
+          <div class="err" id="err-message"></div>
+        </div>
+
+        <!-- reCAPTCHA виджет (Invisible / v2) -->
+        <div class="g-recaptcha" data-sitekey="6LevS_srAAAAACwRX1KXYxBN6B--lxD-jCt5T2qI" data-size="invisible" data-callback="onCaptchaOk"></div>
+
+        <div class="btnrow">
+          <button type="submit" id="submitBtn">Отправить</button>
+          <span class="loader" id="loader"></span>
+        </div>
+
+        <div class="status ok" id="ok">Заявка отправлена. Проверяй Telegram у получателя.</div>
+        <div class="status bad" id="bad">Не получилось отправить. Попробуй ещё раз позже.</div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const form = document.getElementById('requestForm');
+  const nameEl = document.getElementById('name');
+  const phoneEl = document.getElementById('phone');
+  const emailEl = document.getElementById('email');
+  const topicEl = document.getElementById('topic');
+  const msgEl = document.getElementById('message');
+
+  const err = {
+    name: document.getElementById('err-name'),
+    phone: document.getElementById('err-phone'),
+    email: document.getElementById('err-email'),
+    topic: document.getElementById('err-topic'),
+    message: document.getElementById('err-message'),
+  };
+
+  const okBox  = document.getElementById('ok');
+  const badBox = document.getElementById('bad');
+  const btn    = document.getElementById('submitBtn');
+  const loader = document.getElementById('loader');
+  const msgLeft = document.getElementById('msg-left');
+
+  // UI helpers
+  function setLoading(on) {
+    btn.disabled = on;
+    loader.classList.toggle('spin', on);
+  }
+  function clearErrors() {
+    Object.values(err).forEach(e => { e.textContent=''; e.classList.remove('show'); });
+    okBox.style.display='none'; badBox.style.display='none';
+  }
+  function showFieldError(key, text) {
+    err[key].textContent = text;
+    err[key].classList.add('show');
+  }
+
+  //  Маска телефона: +7 (___) ___-__-__
+  function digits(s){ return s.replace(/\D/g,''); }
+  function applyPhoneMask(raw) {
+    const d = digits(raw).replace(/^8/, '7'); 
+    let out = '+7 (';
+    const a = d.startsWith('7') ? d.slice(1) : d;
+
+    if (a.length === 0) return '+7 (';
+    out += a.substring(0,3);
+    if (a.length >= 3) out += ') ' + a.substring(3,6);
+    if (a.length >= 6) out += '-' + a.substring(6,8);
+    if (a.length >= 8) out += '-' + a.substring(8,10);
+    return out;
+  }
+  phoneEl.addEventListener('input', () => {
+    const caretEnd = phoneEl.selectionEnd;
+    const old = phoneEl.value;
+    phoneEl.value = applyPhoneMask(old);
+  }, { passive: true });
+
+  // Счётчик оставшихся символов
+  msgEl.addEventListener('input', () => {
+    const left = 2000 - msgEl.value.length;
+    msgLeft.textContent = left >= 0 ? left : 0;
+  });
+
+  //  Клиентская валидация
+  const phoneRegex = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/; // совпадает с бэком
+  const allowedTopics = new Set(['Общий вопрос','Техническая поддержка','Продажи']);
+
+  function validate() {
+    clearErrors();
+    let ok = true;
+    if (!nameEl.value.trim()) {
+      showFieldError('name','Имя обязательно');
+      ok = false;
+    }
+    if (!phoneRegex.test(phoneEl.value.trim())) {
+      showFieldError('phone','Телефон в формате +7 (999) 123-45-67');
+      ok = false;
+    }
+    const email = emailEl.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showFieldError('email','Некорректный email');
+      ok = false;
+    }
+    const topic = topicEl.value;
+    if (!allowedTopics.has(topic)) {
+      showFieldError('topic','Выберите тему из списка');
+      ok = false;
+    }
+    if (msgEl.value.length > 2000) {
+      showFieldError('message','Сообщение до 2000 символов');
+      ok = false;
+    }
+    return ok;
+  }
+
+  //  reCAPTCHA helpers
+  async function getCaptchaToken() {
+    // Если Invisible/v3 подключена и есть sitekey — запускаем
+    const widget = document.querySelector('.g-recaptcha');
+    const sitekey = widget?.getAttribute('data-sitekey');
+
+    if (!window.grecaptcha || !sitekey || sitekey === 'RECAPTCHA_SITE_KEY') {
+      // Нет ключа — отправим пустой токен (бэкенд в dev пропустит)
+      return '';
+    }
+    return new Promise((resolve) => {
+      grecaptcha.ready(() => {
+        const cb = window.onCaptchaOk;
+        window.onCaptchaOk = (token) => { resolve(token); window.onCaptchaOk = cb; };
+        grecaptcha.execute();
+      });
+    });
+  }
+
+  window.onCaptchaOk = function(token) {
+  };
+
+  //  submit
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    setLoading(true);
+    try {
+      const token = await getCaptchaToken();
+
+      const payload = {
+        name: nameEl.value.trim(),
+        phone: phoneEl.value.trim(),
+        email: emailEl.value.trim(),
+        topic: topicEl.value,
+        message: msgEl.value,
+        token
+      };
+
+      const resp = await fetch('/api/send_request.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await resp.json().catch(() => ({}));
+
+      if (resp.ok && data.ok) {
+        okBox.style.display='block';
+        form.reset();
+        msgLeft.textContent = '2000';
+        phoneEl.value = ''; 
+      } else {
+        
+        if (data && data.error && typeof data.error === 'object') {
+          for (const [k,v] of Object.entries(data.error)) {
+            if (err[k]) { showFieldError(k, Array.isArray(v)? v.join(', ') : String(v)); }
+          }
+        }
+        badBox.style.display='block';
+      }
+    } catch (err0) {
+      badBox.style.display='block';
+    } finally {
+      setLoading(false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

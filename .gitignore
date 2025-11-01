@@ -1,40 +1,44 @@
-
 /vendor/
-.env
 composer.lock
 
+.env
+.env.local
+.env.*.local
 
 /.idea/
-/.vscode/
+.vscode/
 *.code-workspace
-
 
 .DS_Store
 Thumbs.db
 desktop.ini
-
-
-*.log
-*.cache
+ehthumbs.db
+Icon?
+*.orig
+*.save
+*.old
 *.tmp
 *.bak
 *.swp
 *.swo
 
-
-*.sql
-*.sqlite
+*.log
+*.cache
 error_log
+/logs/
+storage/*.log
 
-
-ehthumbs.db
-Icon?
-
-
-*.orig
-*.save
-*.old
-*.tmp
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sql
 
 node_modules/
 coverage/
+dist/
+build/
+ 
+/tmp/
+*.zip
+*.tar
+*.gz
